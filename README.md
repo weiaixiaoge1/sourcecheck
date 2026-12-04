@@ -1,5 +1,7 @@
 # 源体检（SourceCheck）
 
+[English](README.en.md)
+
 Android 影视源（TVBox / 影视仓 Spider）体检工具：导入 `.py` 源文件，在应用内联网运行各接口，输出结构化的可用性判定与报告。
 
 - 包名：`com.yg.sourcecheck`

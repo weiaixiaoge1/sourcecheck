@@ -2,7 +2,6 @@
 android/build/
 *.apk
 *.idsig
-runtime/staging/
 
 # Signing material — never commit
 *.jks

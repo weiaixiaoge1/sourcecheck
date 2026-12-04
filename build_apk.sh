@@ -2,11 +2,16 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BUILD="$ROOT/android/build"
-SDK=/usr/lib/android-sdk
-BT="$SDK/build-tools/debian"
-# Re-create deterministic, version-matched Chaquopy assets.
-python3 "$ROOT/prepare_runtime.py"
+SDK="${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}"
+BT="${ANDROID_BUILD_TOOLS:-$SDK/build-tools/debian}"
+# Re-create deterministic, version-matched Chaquopy assets unless a cached
+# staging tree is present (CI uses the committed cache; local builds regenerate).
 ST="$ROOT/runtime/staging"
+if [ "${SKIP_RUNTIME_PREPARE:-0}" = "1" ] && [ -f "$ST/assets/chaquopy/build.json" ]; then
+  printf 'Using cached Chaquopy staging: %s\n' "$ST"
+else
+  python3 "$ROOT/prepare_runtime.py"
+fi
 rm -rf "$BUILD"
 mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/apk/res" "$BUILD/apk/assets" "$BUILD/apk/lib/arm64-v8a"
 ANDROID_JAR="$SDK/platforms/android-23/android.jar"

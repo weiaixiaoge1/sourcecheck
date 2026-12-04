@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Python detector tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Java policy tests
+        run: sh tests/run_java_tests.sh
+
+  build:
+    name: Build signed APK
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          set -eu
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-23" "build-tools;29.0.3" >/dev/null
+
+      - name: Build APK with cached Chaquopy runtime
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          ANDROID_BUILD_TOOLS: ${{ env.ANDROID_HOME }}/build-tools/29.0.3
+          SKIP_RUNTIME_PREPARE: '1'
+        run: |
+          set -eu
+          sh build_apk.sh
+          ls -l 源体检.apk
+
+      - name: Show APK metadata
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/29.0.3/aapt" dump badging 源体检.apk | head -5
+          sha256sum 源体检.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sourcecheck-apk
+          path: 源体检.apk
+          retention-days: 30
