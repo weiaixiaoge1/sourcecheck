@@ -34,9 +34,17 @@ cd "$BUILD/dex"
 zip -q "$BUILD/unsigned.apk" classes.dex
 cd "$BUILD/apk"
 zip -q -r "$BUILD/unsigned.apk" lib
-KEY="$ROOT/android/sourcecheck-release.jks"
-if [ ! -f "$KEY" ]; then keytool -genkeypair -keystore "$KEY" -storepass sourcecheck -keypass sourcecheck -alias sourcecheck -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=SourceCheck, OU=Mobile, O=Local, L=Local, C=CN' >/dev/null 2>&1; fi
+KEY="${SOURCE_CHECK_KEYSTORE:-$ROOT/android/sourcecheck-release.jks}"
+KS_PASS="${SOURCE_CHECK_KEYSTORE_PASS:-sourcecheck}"
+KEY_PASS="${SOURCE_CHECK_KEY_PASS:-sourcecheck}"
+KEY_ALIAS="${SOURCE_CHECK_KEY_ALIAS:-sourcecheck}"
+if [ ! -f "$KEY" ]; then
+  keytool -genkeypair -keystore "$KEY" -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+    -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname 'CN=SourceCheck, OU=Mobile, O=Local, L=Local, C=CN' >/dev/null 2>&1
+fi
 "$BT/zipalign" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" sign --ks "$KEY" --ks-pass pass:sourcecheck --key-pass pass:sourcecheck --out "$ROOT/源体检.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" sign --ks "$KEY" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+  --out "$ROOT/源体检.apk" "$BUILD/aligned.apk"
 "$BT/apksigner" verify --verbose "$ROOT/源体检.apk"
 printf '\nAPK ready: %s\n' "$ROOT/源体检.apk"

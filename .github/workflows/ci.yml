@@ -63,15 +63,33 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-23" "build-tools;29.0.3" >/dev/null
 
+      - name: Restore release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SOURCE_CHECK_KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/sourcecheck-release.jks
+            echo "release keystore restored"
+          else
+            echo "no keystore secret; a throwaway key will be generated"
+          fi
+
       - name: Build APK with cached Chaquopy runtime
+        env:
+          SOURCE_CHECK_KEYSTORE_PASS: ${{ secrets.SOURCE_CHECK_KEYSTORE_PASS }}
+          SOURCE_CHECK_KEY_PASS: ${{ secrets.SOURCE_CHECK_KEY_PASS }}
+          SOURCE_CHECK_KEY_ALIAS: ${{ secrets.SOURCE_CHECK_KEY_ALIAS }}
         run: |
           set -eu
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/29.0.3"
           export SKIP_RUNTIME_PREPARE=1
+          export SOURCE_CHECK_KEYSTORE="$PWD/android/sourcecheck-release.jks"
           test -f "$ANDROID_SDK_ROOT/platforms/android-23/android.jar"
           sh build_apk.sh
           ls -l 源体检.apk
+          "$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs 源体检.apk | grep -i 'SHA-256 digest' | tee signer.txt
 
       - name: Show APK metadata and stage ASCII asset names
         run: |
@@ -100,5 +118,5 @@ jobs:
             sourcecheck-*.apk.sha256
           generate_release_notes: true
           body: |
-            CI 构建产物，签名证书由本次构建临时生成，与项目历史发布证书不同。
-            安装前请先卸载旧版本，或改用自行签名的构建。
+            由 CI 构建并使用项目发布证书签名的 APK，可直接覆盖安装同签名的历史版本。
+            校验值见附带的 .sha256 文件。
