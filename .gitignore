@@ -1,0 +1,19 @@
+# Build output
+android/build/
+*.apk
+*.idsig
+runtime/staging/
+
+# Signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Logs and local scratch
+*.log
+sourcecheck-*/

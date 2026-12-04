@@ -1,0 +1,82 @@
+--- 2.6.6/android/AndroidManifest.xml
++++ 2.6.7/android/AndroidManifest.xml
+@@ -1 +1 @@
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.yg.sourcecheck" android:versionCode="41" android:versionName="2.6.6"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><application android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="@string/app_name" android:usesCleartextTraffic="true" android:extractNativeLibs="true"><activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><service android:name=".CheckService" android:process=":spider_worker" android:exported="false"/><service android:name=".RunGuardService" android:exported="false"/></application></manifest>+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.yg.sourcecheck" android:versionCode="42" android:versionName="2.6.7"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><application android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="@string/app_name" android:usesCleartextTraffic="true" android:extractNativeLibs="true"><activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><service android:name=".CheckService" android:process=":spider_worker" android:exported="false"/><service android:name=".RunGuardService" android:exported="false"/></application></manifest>--- 2.6.6/tests/test_spider_check.py
++++ 2.6.7/tests/test_spider_check.py
+@@ -1242,7 +1242,7 @@
+                           ('class Other: pass','full'), ('class Spider(:','full'),
+                           (GOOD+'\nSpider.playerContent=lambda *a: {"parse":0,"url":""}','full')]:
+             result = self.run_src(src, mode=mode)
+-            self.assertEqual(result['checker_version'], '2.6.6')
++            self.assertEqual(result['checker_version'], '2.6.7')
+             self.assertIsInstance(result['diagnostics'], list)
+             self.assertTrue(result['next_action'])
+             self.assertLess(len(checker._encode(result).encode()), 96*1024)
+--- 2.6.6/android/src/com/yg/sourcecheck/MainActivity.java
++++ 2.6.7/android/src/com/yg/sourcecheck/MainActivity.java
+@@ -55,7 +55,7 @@
+ import java.util.Locale;
+ 
+ public class MainActivity extends Activity {
+-    private static final String APP_VERSION = "2.6.6";
++    private static final String APP_VERSION = "2.6.7";
+     private static final int REQ_FILES = 42, REQ_FOLDER = 43, REQ_EXPORT = 44, REQ_LOG = 45;
+     private static final int MAX_FILE = 8 * 1024 * 1024, MAX_TOTAL = 64 * 1024 * 1024, MAX_SOURCES = 500, MAX_DEPTH = 16;
+     private static final int GREEN = Color.rgb(35, 129, 96), DARK = Color.rgb(31, 48, 41), BG = Color.rgb(241, 247, 243);
+@@ -157,7 +157,12 @@
+         progress.setVisibility(View.GONE);root.addView(progress,paramsTop(4,5));
+         status=text("导入 Python 源后开始联网检测。点选源可查看每个接口的验证结果。",11,Color.rgb(66,87,75),false);
+         status.setMaxLines(2);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+-        status.setPadding(dp(2),dp(5),dp(2),dp(3));root.addView(status,paramsTop(-2,0));
++        status.setPadding(dp(2),dp(5),dp(2),dp(3));
++        LinearLayout listTools=row();listTools.addView(status,new LinearLayout.LayoutParams(0,-2,1));
++        addButton(listTools,"清空列表",new View.OnClickListener(){public void onClick(View v){clearImports();}},0);
++        View clearButton=listTools.getChildAt(1);clearButton.setContentDescription("清空全部导入源和检测结果");
++        clearButton.setLayoutParams(new LinearLayout.LayoutParams(dp(82),dp(36)));
++        root.addView(listTools,paramsTop(-2,2));
+ 
+         list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(BG));list.setDividerHeight(dp(7));list.setCacheColorHint(Color.TRANSPARENT);
+         list.setClipToPadding(false);list.setPadding(0,dp(3),0,dp(3));
+@@ -760,7 +765,26 @@
+     private void appendError(String text){FileOutputStream out=null;try{out=openFileOutput("sourcecheck-errors.log",MODE_APPEND);out.write(("["+APP_VERSION+" "+System.currentTimeMillis()+"] "+text+"\n\n").getBytes("UTF-8"));}catch(Exception ignored){}finally{if(out!=null)try{out.close();}catch(Exception ignored){}}}
+     private void exportLog(){try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/plain");i.putExtra(Intent.EXTRA_TITLE,"sourcecheck-native-errors.txt");startActivityForResult(i,REQ_LOG);}catch(Throwable e){showError("日志导出失败",e);}}
+     private void writeLogExport(Uri uri){if(uri==null)return;OutputStream out=null;try{String log="SourceCheck "+APP_VERSION+"\n\n最近启动错误：\n"+(new File(getFilesDir(),"last-crash.txt").isFile()?readFile(new File(getFilesDir(),"last-crash.txt")):"暂无启动异常")+"\n\n运行日志：\n"+(new File(getFilesDir(),"sourcecheck-errors.log").isFile()?readFile(new File(getFilesDir(),"sourcecheck-errors.log")):"暂无运行日志");out=getContentResolver().openOutputStream(uri,"w");if(out==null)throw new IOException("打开日志输出失败");out.write(log.getBytes("UTF-8"));setStatus("原生错误日志已导出");}catch(Throwable e){showError("日志导出失败",e);}finally{if(out!=null)try{out.close();}catch(Exception ignored){}}}
+-    private void clearImports(){if(checking||importing){setStatus("请先停止当前任务");return;}new AlertDialog.Builder(this).setTitle("清空导入与结果？").setMessage("仅删除本应用私有的导入副本和结果，原始文件保留。").setNegativeButton("取消",null).setPositiveButton("清空",new android.content.DialogInterface.OnClickListener(){public void onClick(android.content.DialogInterface d,int which){sources.clear();storage.execute(new Runnable(){public void run(){try{deleteTree(new File(getFilesDir(),"imports"));deleteTree(new File(getFilesDir(),"results"));savedResults.clear();}catch(final Throwable error){handler.post(new Runnable(){public void run(){if(!destroyed)showError("清理副本失败",error);}});}}});persistState();refresh();setStatus("已清空列表，正在清理私有副本和结果");}}).show();}
++    private void clearImports(){
++        if(checking||importing){setStatus("请先停止当前任务，再清空列表");return;}
++        if(sources.isEmpty()){setStatus("列表已经为空");return;}
++        new AlertDialog.Builder(this).setTitle("清空全部 "+sources.size()+" 个源？")
++            .setMessage("将清空全部导入源、检测结果和历史记录（包括当前筛选未显示的源）。仅删除应用内副本，原始源文件和已导出的报告保留。")
++            .setNegativeButton("取消",null).setPositiveButton("清空",new android.content.DialogInterface.OnClickListener(){public void onClick(android.content.DialogInterface d,int which){
++                if(checking||importing){setStatus("请先停止当前任务，再清空列表");return;}
++                importing=true;sources.clear();savedResults.clear();
++                if(search!=null)search.setText("");if(filterSpinner!=null)filterSpinner.setSelection(0);
++                if(progress!=null){progress.setProgress(0);progress.setVisibility(View.GONE);}
++                refresh();setStatus("列表已清空，正在清理应用内副本…");
++                storage.execute(new Runnable(){public void run(){
++                    Throwable failure=null;
++                    try{deleteTree(new File(getFilesDir(),"imports"));deleteTree(new File(getFilesDir(),"results"));}catch(Throwable error){failure=error;}
++                    final Throwable error=failure;
++                    handler.post(new Runnable(){public void run(){importing=false;if(destroyed)return;if(error!=null)showError("清理副本失败",error);else setStatus("已清空全部导入源和检测结果，原始文件保留");}});
++                }});
++                persistState();
++            }}).show();
++    }
+     private String readFile(File f){FileInputStream in=null;try{in=new AtomicFile(f).openRead();ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);return b.toString("UTF-8");}catch(Exception e){return "读取错误日志失败："+e.getMessage();}finally{if(in!=null)try{in.close();}catch(Exception ignored){}}}
+     @Override protected void onResume(){super.onResume();resumed=true;}
+     @Override protected void onPause(){resumed=false;persistState();super.onPause();}
+--- 2.6.6/android/src/main/assets/python/spider_check.py
++++ 2.6.7/android/src/main/assets/python/spider_check.py
+@@ -31,7 +31,7 @@
+ MAX_TEXT = 128 * 1024
+ MAX_LOG = 4096
+ MAX_STREAM = 64 * 1024
+-CHECKER_VERSION = '2.6.6'
++CHECKER_VERSION = '2.6.7'
+ MAX_REAL_SAMPLES = 12
+ MAX_DETAIL_SAMPLES = 6
+ MAX_PLAYER_CANDIDATES = 12
+--- 2.6.6/android/res/values/strings.xml
++++ 2.6.7/android/res/values/strings.xml
+@@ -1 +1 @@
+-<resources><string name="app_name">源体检</string><string name="app_version">版本 2.6.6</string></resources>+<resources><string name="app_name">源体检</string><string name="app_version">版本 2.6.7</string></resources>

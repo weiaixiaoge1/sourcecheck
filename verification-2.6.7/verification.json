@@ -1,0 +1,40 @@
+{
+  "app_version": "2.6.7",
+  "version_code": 42,
+  "previous_version": "2.6.6",
+  "previous_version_code": 41,
+  "apk_bytes": 15506918,
+  "sha256": "d7c3b58aeda2bcb914446b4c4086fbcedea196fd88a2e157cbcbabd628413950",
+  "signing_certificate_sha256": "1308a2d399bc90fa3da9481e546e4c0d76bf65e89e0993d5e2fc233d520244e0",
+  "same_signing_certificate_as_previous": true,
+  "v2_signature_verified": true,
+  "v3_signature_verified": true,
+  "zip_alignment_verified": true,
+  "runtime_assets_verified": 19,
+  "native_libraries_verified": 9,
+  "crypto_extensions_verified": 40,
+  "regression": {
+    "python_tests": 115,
+    "java_assertions": {
+      "BatchQueueTest": 3165,
+      "WorkerModePolicyTest": 509,
+      "WorkerLifecycleTest": 552,
+      "MediaProgressPolicyTest": 15,
+      "SourceImportPolicyTest": 22
+    },
+    "java_assertions_total": 4263
+  },
+  "clear_button": {
+    "main_screen_above_list": true,
+    "confirmation_required": true,
+    "confirms_all_including_filtered_sources": true,
+    "busy_guard_before_and_after_confirmation": true,
+    "private_imports_and_results_only": true,
+    "originals_and_exported_reports_preserved": true,
+    "blocks_new_imports_during_cleanup": true,
+    "search_filter_progress_reset": true,
+    "empty_state_persisted": true,
+    "verification": "source wiring checks and Android build",
+    "on_device_ui_tested": false
+  }
+}

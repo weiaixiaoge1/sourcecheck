@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+BUILD="$ROOT/android/build"
+SDK=/usr/lib/android-sdk
+BT="$SDK/build-tools/debian"
+# Re-create deterministic, version-matched Chaquopy assets.
+python3 "$ROOT/prepare_runtime.py"
+ST="$ROOT/runtime/staging"
+rm -rf "$BUILD"
+mkdir -p "$BUILD/classes" "$BUILD/dex" "$BUILD/apk/res" "$BUILD/apk/assets" "$BUILD/apk/lib/arm64-v8a"
+ANDROID_JAR="$SDK/platforms/android-23/android.jar"
+CP="$ANDROID_JAR:$ST/chaquopy_java.jar:$ST/annotations.jar"
+javac -encoding UTF-8 -source 8 -target 8 -classpath "$CP" -d "$BUILD/classes" \
+  "$ROOT/android/src/com/yg/sourcecheck/"*.java
+# dx 1.16 cannot desugar invokedynamic: guard every class before dexing.
+for cls in com.yg.sourcecheck.MainActivity com.yg.sourcecheck.CheckService com.yg.sourcecheck.RunGuardService com.yg.sourcecheck.BatchQueue com.yg.sourcecheck.WorkerLifecycle com.yg.sourcecheck.MediaDecodeProbe com.yg.sourcecheck.MediaProgressPolicy com.yg.sourcecheck.SourceImportPolicy; do
+  javap -classpath "$BUILD/classes:$ST/chaquopy_java.jar:$ST/annotations.jar" -c -p "$cls" | grep -qi invokedynamic && { echo "Unsupported invokedynamic in $cls" >&2; exit 10; } || true
+done
+"$BT/dx" --dex --min-sdk-version=26 --output="$BUILD/dex/classes.dex" \
+  "$BUILD/classes" "$ST/chaquopy_java.jar" "$ST/annotations.jar"
+cp -R "$ROOT/android/res/." "$BUILD/apk/res/"
+cp -R "$ST/assets/." "$BUILD/apk/assets/"
+cp -R "$ST/lib/." "$BUILD/apk/lib/"
+cp "$ROOT/android/AndroidManifest.xml" "$BUILD/AndroidManifest.xml"
+"$BT/aapt" package -f -M "$BUILD/AndroidManifest.xml" -I "$ANDROID_JAR" \
+  -S "$BUILD/apk/res" -A "$BUILD/apk/assets" -0 imy -0 so -F "$BUILD/unsigned.apk"
+cd "$BUILD/dex"
+zip -q "$BUILD/unsigned.apk" classes.dex
+cd "$BUILD/apk"
+zip -q -r "$BUILD/unsigned.apk" lib
+KEY="$ROOT/android/sourcecheck-release.jks"
+if [ ! -f "$KEY" ]; then keytool -genkeypair -keystore "$KEY" -storepass sourcecheck -keypass sourcecheck -alias sourcecheck -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=SourceCheck, OU=Mobile, O=Local, L=Local, C=CN' >/dev/null 2>&1; fi
+"$BT/zipalign" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" sign --ks "$KEY" --ks-pass pass:sourcecheck --key-pass pass:sourcecheck --out "$ROOT/源体检.apk" "$BUILD/aligned.apk"
+"$BT/apksigner" verify --verbose "$ROOT/源体检.apk"
+printf '\nAPK ready: %s\n' "$ROOT/源体检.apk"
