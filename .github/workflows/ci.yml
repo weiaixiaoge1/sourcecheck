@@ -3,8 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -31,9 +35,13 @@ jobs:
         run: sh tests/run_java_tests.sh
 
   build:
-    name: Build signed APK
+    name: Build release APK
     runs-on: ubuntu-latest
     needs: test
+    # Only build and publish on a version tag (or a manual dispatch).
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -69,11 +77,25 @@ jobs:
         run: |
           set -eu
           "$ANDROID_HOME/build-tools/29.0.3/aapt" dump badging 源体检.apk | head -5
-          sha256sum 源体检.apk
+          sha256sum 源体检.apk | tee sourcecheck-apk.sha256
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: sourcecheck-apk
-          path: 源体检.apk
+          path: |
+            源体检.apk
+            sourcecheck-apk.sha256
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            源体检.apk
+            sourcecheck-apk.sha256
+          generate_release_notes: true
+          body: |
+            CI 构建产物，签名证书由本次构建临时生成，与项目历史发布证书不同。
+            安装前请先卸载旧版本，或改用自行签名的构建。
