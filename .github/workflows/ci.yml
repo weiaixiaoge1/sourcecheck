@@ -73,19 +73,22 @@ jobs:
           sh build_apk.sh
           ls -l 源体检.apk
 
-      - name: Show APK metadata
+      - name: Show APK metadata and stage ASCII asset names
         run: |
           set -eu
           "$ANDROID_HOME/build-tools/29.0.3/aapt" dump badging 源体检.apk | head -5
-          sha256sum 源体检.apk | tee sourcecheck-apk.sha256
+          VER="${GITHUB_REF_NAME#v}"
+          APK="sourcecheck-${VER}.apk"
+          cp 源体检.apk "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: sourcecheck-apk
           path: |
-            源体检.apk
-            sourcecheck-apk.sha256
+            sourcecheck-*.apk
+            sourcecheck-*.apk.sha256
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -93,8 +96,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            源体检.apk
-            sourcecheck-apk.sha256
+            sourcecheck-*.apk
+            sourcecheck-*.apk.sha256
           generate_release_notes: true
           body: |
             CI 构建产物，签名证书由本次构建临时生成，与项目历史发布证书不同。
