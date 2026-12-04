@@ -56,12 +56,12 @@ jobs:
           "$SDKMANAGER" "platforms;android-23" "build-tools;29.0.3" >/dev/null
 
       - name: Build APK with cached Chaquopy runtime
-        env:
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-          ANDROID_BUILD_TOOLS: ${{ env.ANDROID_HOME }}/build-tools/29.0.3
-          SKIP_RUNTIME_PREPARE: '1'
         run: |
           set -eu
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/29.0.3"
+          export SKIP_RUNTIME_PREPARE=1
+          test -f "$ANDROID_SDK_ROOT/platforms/android-23/android.jar"
           sh build_apk.sh
           ls -l 源体检.apk
 
