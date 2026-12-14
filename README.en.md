@@ -51,11 +51,11 @@ Requires a JDK, the Android SDK (`aapt`, `dx`, `zipalign`, `apksigner`) and Pyth
 ./build_apk.sh
 ```
 
-By default the script regenerates the Chaquopy runtime through `prepare_runtime.py`, which needs the upstream Chaquopy 17.2.0 artifacts (paths are set in `ART` inside that script). With `SKIP_RUNTIME_PREPARE=1` it reuses the committed `runtime/staging/` cache instead — this is what CI does, so a plain clone builds without any external download.
+By default the script regenerates the Chaquopy runtime through `prepare_runtime.py`, which needs the upstream Chaquopy 17.2.0 artifacts (paths are set in `ART` inside that script). With `SKIP_RUNTIME_PREPARE=1` it reuses the committed `runtime/staging/` cache instead — this is what CI does. Even when reusing that cache, the build repackages the current Python checker and verifies it matches the APK.
 
 Optional environment variables: `ANDROID_SDK_ROOT` and `ANDROID_BUILD_TOOLS`.
 
-Signing: no release keystore is shipped. The first local build generates a fresh self-signed certificate, so it cannot upgrade-install over a build signed with the project's historical key.
+Signing: no release keystore is shipped. A local build generates a fresh self-signed certificate, so it cannot upgrade-install over a build signed with the project's historical key. Tag-based releases require the encrypted GitHub keystore secret; without it, the release build fails instead of silently using a throwaway key.
 
 ## Test
 
@@ -64,9 +64,9 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 sh tests/run_java_tests.sh
 ```
 
-Current baseline: 115 Python tests and 4,263 Java assertions.
+Current baseline: 120 Python tests and 4,263 Java assertions. Builds validate that the manifest, UI, Python checker, and release tag use the same version; APK verification also compares the packaged checker with the current source.
 
-CI runs both suites on every push, then builds a signed APK and uploads it as a workflow artifact.
+CI runs both suites on every push. Only a matching version tag builds an APK and publishes a GitHub Release. The tag, manifest, UI version, and Python checker version must match. A release build fails if the encrypted signing keystore secret is missing; it never silently falls back to a temporary key.
 
 ## Disclaimer
 

@@ -4,6 +4,15 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BUILD="$ROOT/android/build"
 SDK="${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}"
 BT="${ANDROID_BUILD_TOOLS:-$SDK/build-tools/debian}"
+KEY="${SOURCE_CHECK_KEYSTORE:-$ROOT/android/sourcecheck-release.jks}"
+export SOURCE_CHECK_KEYSTORE_PASS="${SOURCE_CHECK_KEYSTORE_PASS:-sourcecheck}"
+export SOURCE_CHECK_KEY_PASS="${SOURCE_CHECK_KEY_PASS:-sourcecheck}"
+KEY_ALIAS="${SOURCE_CHECK_KEY_ALIAS:-sourcecheck}"
+python3 "$ROOT/build_support.py" version
+if [ "${SOURCE_CHECK_RELEASE:-0}" = "1" ] && [ ! -f "$KEY" ]; then
+  echo 'Release build requires the original keystore; refusing a throwaway signature' >&2
+  exit 2
+fi
 # Re-create deterministic, version-matched Chaquopy assets unless a cached
 # staging tree is present (CI uses the committed cache; local builds regenerate).
 ST="$ROOT/runtime/staging"
@@ -26,6 +35,8 @@ done
   "$BUILD/classes" "$ST/chaquopy_java.jar" "$ST/annotations.jar"
 cp -R "$ROOT/android/res/." "$BUILD/apk/res/"
 cp -R "$ST/assets/." "$BUILD/apk/assets/"
+# Repack the CURRENT checker even when runtime binaries came from the cache.
+python3 "$ROOT/build_support.py" sync --assets "$BUILD/apk/assets/chaquopy"
 cp -R "$ST/lib/." "$BUILD/apk/lib/"
 cp "$ROOT/android/AndroidManifest.xml" "$BUILD/AndroidManifest.xml"
 "$BT/aapt" package -f -M "$BUILD/AndroidManifest.xml" -I "$ANDROID_JAR" \
@@ -34,17 +45,19 @@ cd "$BUILD/dex"
 zip -q "$BUILD/unsigned.apk" classes.dex
 cd "$BUILD/apk"
 zip -q -r "$BUILD/unsigned.apk" lib
-KEY="${SOURCE_CHECK_KEYSTORE:-$ROOT/android/sourcecheck-release.jks}"
-KS_PASS="${SOURCE_CHECK_KEYSTORE_PASS:-sourcecheck}"
-KEY_PASS="${SOURCE_CHECK_KEY_PASS:-sourcecheck}"
-KEY_ALIAS="${SOURCE_CHECK_KEY_ALIAS:-sourcecheck}"
 if [ ! -f "$KEY" ]; then
-  keytool -genkeypair -keystore "$KEY" -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+  keytool -genkeypair -keystore "$KEY" -storepass:env SOURCE_CHECK_KEYSTORE_PASS -keypass:env SOURCE_CHECK_KEY_PASS \
     -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
     -dname 'CN=SourceCheck, OU=Mobile, O=Local, L=Local, C=CN' >/dev/null 2>&1
 fi
 "$BT/zipalign" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
-"$BT/apksigner" sign --ks "$KEY" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+"$BT/apksigner" sign --ks "$KEY" --ks-key-alias "$KEY_ALIAS" \
+  --ks-pass env:SOURCE_CHECK_KEYSTORE_PASS --key-pass env:SOURCE_CHECK_KEY_PASS \
   --out "$ROOT/源体检.apk" "$BUILD/aligned.apk"
 "$BT/apksigner" verify --verbose "$ROOT/源体检.apk"
+if [ "${SOURCE_CHECK_RELEASE:-0}" = "1" ]; then
+  python3 "$ROOT/build_support.py" verify --apk "$ROOT/源体检.apk" --tools "$BT" --release
+else
+  python3 "$ROOT/build_support.py" verify --apk "$ROOT/源体检.apk" --tools "$BT"
+fi
 printf '\nAPK ready: %s\n' "$ROOT/源体检.apk"

@@ -50,7 +50,7 @@ verification-2.6.7/               该版本的构建与验收材料
 ./build_apk.sh
 ```
 
-`build_apk.sh` 会调用 `prepare_runtime.py` 重新生成 Chaquopy 运行时资产。该脚本依赖 Chaquopy 17.2.0 的官方制品（`chaquopy_java` jar、`bootstrap.imy`、`stdlib.zip`、arm64 目标包等），需按脚本内 `ART` 路径自行准备；仓库内已包含依赖轮子。
+`build_apk.sh` 会调用 `prepare_runtime.py` 重新生成 Chaquopy 运行时资产。该脚本依赖 Chaquopy 17.2.0 的官方制品（`chaquopy_java` jar、`bootstrap.imy`、`stdlib.zip`、arm64 目标包等），需按脚本内 `ART` 路径自行准备；仓库内已包含依赖轮子。CI 使用运行时缓存时仍会把当前 Python 检测器重新打包，并校验 APK 内代码与源码一致。
 
 签名：仓库不含发布用 keystore。脚本首次运行会生成新的自签名证书，用于本地安装；它与本项目历史发布的证书不同，因此不能覆盖安装到已装旧签名的设备上。
 
@@ -61,17 +61,17 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 sh tests/run_java_tests.sh
 ```
 
-当前基线：Python 115 项、Java 4263 条断言。
+当前基线：Python 120 项、Java 4263 条断言。构建前还会校验版本一致；APK 验收会核对包内 Python checker 与当前源码一致。
 
 ## 发版
 
-平时推送到 `main` 只跑回归测试。需要出包时打版本标签，CI 会构建 APK 并自动创建 Release：
+平时推送到 `main` 只跑回归测试。需要出包时先同步修改 Manifest、界面和 Python checker 的版本号，再打相同版本标签；CI 会校验版本一致、要求原发布签名密钥，然后构建并自动创建 Release：
 
 ```sh
 git tag v2.6.7 && git push origin v2.6.7
 ```
 
-CI 构建使用临时自签名证书，不能覆盖安装历史发布签名的版本。
+CI Release 使用 GitHub Secrets 中的发布 keystore 签名，可覆盖安装同签名历史版本。没有正确的发布 keystore Secret 时构建会失败，不会悄悄回退到临时证书。发布前检查 tag、Manifest、界面版本与 Python checker 必须完全一致。
 
 ## 免责声明
 

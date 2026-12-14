@@ -38,8 +38,8 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-latest
     needs: test
-    # Only build and publish on a version tag (or a manual dispatch).
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    # Only version tags build release APKs.
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
@@ -66,14 +66,19 @@ jobs:
       - name: Restore release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.SOURCE_CHECK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.SOURCE_CHECK_KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.SOURCE_CHECK_KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.SOURCE_CHECK_KEY_ALIAS }}
         run: |
           set -eu
-          if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/sourcecheck-release.jks
-            echo "release keystore restored"
-          else
-            echo "no keystore secret; a throwaway key will be generated"
-          fi
+          test -n "${KEYSTORE_BASE64:-}" || { echo 'Missing SOURCE_CHECK_KEYSTORE_BASE64' >&2; exit 2; }
+          test -n "${KEYSTORE_PASS:-}" || { echo 'Missing SOURCE_CHECK_KEYSTORE_PASS' >&2; exit 2; }
+          test -n "${KEY_PASS:-}" || { echo 'Missing SOURCE_CHECK_KEY_PASS' >&2; exit 2; }
+          test -n "${KEY_ALIAS:-}" || { echo 'Missing SOURCE_CHECK_KEY_ALIAS' >&2; exit 2; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/sourcecheck-release.jks
+          test -s android/sourcecheck-release.jks
+          python3 build_support.py version --ref "$GITHUB_REF"
+          echo "release keystore restored; tag matches manifest"
 
       - name: Build APK with cached Chaquopy runtime
         env:
@@ -86,6 +91,7 @@ jobs:
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/29.0.3"
           export SKIP_RUNTIME_PREPARE=1
           export SOURCE_CHECK_KEYSTORE="$PWD/android/sourcecheck-release.jks"
+          export SOURCE_CHECK_RELEASE=1
           test -f "$ANDROID_SDK_ROOT/platforms/android-23/android.jar"
           sh build_apk.sh
           ls -l 源体检.apk
